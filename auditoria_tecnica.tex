@@ -1,0 +1,345 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\geometry{margin=2.5cm}
+\onehalfspacing
+
+\lstdefinestyle{phpstyle}{
+    language=PHP,
+    basicstyle=\footnotesize\ttfamily,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{white},
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    frame=single,
+    tabsize=2,
+    breaklines=true,
+    breakatwhitespace=false,
+    captionpos=b
+}
+
+\lstdefinestyle{htmlstyle}{
+    language=HTML,
+    basicstyle=\footnotesize\ttfamily,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{white},
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    frame=single,
+    tabsize=2,
+    breaklines=true,
+    breakatwhitespace=false,
+    captionpos=b
+}
+
+\lstdefinestyle{jsstyle}{
+    language=JavaScript,
+    basicstyle=\footnotesize\ttfamily,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{white},
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    frame=single,
+    tabsize=2,
+    breaklines=true,
+    breakatwhitespace=false,
+    captionpos=b
+}
+
+\lstdefinestyle{sqlstyle}{
+    language=SQL,
+    basicstyle=\footnotesize\ttfamily,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{white},
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    frame=single,
+    tabsize=2,
+    breaklines=true,
+    breakatwhitespace=false,
+    captionpos=b
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    filecolor=magenta,
+    urlcolor=blue,
+    pdfpagemode=UseOutlines,
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge\bfseries Sistema de Reservas de Salas\par}
+    \vspace{1.5cm}
+    
+    {\LARGE Documentación Técnica para Auditoría\par}
+    \vspace{2cm}
+    
+    {\Large Tecnologías Utilizadas:\par}
+    \vspace{0.5cm}
+    {\large
+        PHP 7.x/8.x\\
+        HTML5\\
+        JavaScript (ES6+)\\
+        CSS3 / Tailwind CSS\\
+        MySQL / MariaDB\\
+    }
+    
+    \vfill
+    
+    {\large Fecha de Generación:\par}
+    {\large \today\par}
+    
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Alcance del Documento}
+
+Este documento técnico cubre los siguientes componentes del sistema de reservas de salas: módulo de configuración de base de datos, API REST para operaciones CRUD, módulo de autenticación con sesiones PHP, esquema de base de datos, scripts de migración y mantenimiento, vistas HTML para usuarios y administradores, lógica de negocio en JavaScript y estilos embebidos en vistas.
+
+\section{Descripción General del Sistema}
+
+El sistema implementa una plataforma web para la gestión de reservas de salas de juntas mediante arquitectura cliente-servidor. El frontend presenta interfaces HTML con estilos Tailwind CSS que consumen servicios REST expuestos por módulos PHP. La persistencia de datos se realiza en base de datos MySQL con tabla normalizada para entidad reservas. La autenticación de administradores utiliza sesiones PHP con verificación de contraseñas mediante algoritmo password\_verify.
+
+\section{Estructura del Proyecto}
+
+El proyecto se organiza en la raíz con archivos PHP de backend (config.php, api.php, auth.php), vistas HTML (index.html, admin.html, login.html), lógica cliente en archivo único app.js, scripts SQL de esquema (database.sql) y utilidades de migración y prueba (migrate\_db.php, add\_salas.php, update\_salas\_names.php, test\_db.php, test\_create.php). No existen subdirectorios adicionales.
+
+\section{Componentes Backend}
+
+\subsection{config.php}
+
+Archivo de configuración centralizada que define constantes de conexión a base de datos MySQL, establece zona horaria America/Mexico\_City, configura reporting de errores y expone funciones auxiliares para obtener y cerrar conexiones mysqli. Configura headers CORS para permitir peticiones cross-origin desde frontend.
+
+\begin{lstlisting}[style=phpstyle]
+define('DB_HOST', 'localhost');
+define('DB_USER', 'root');
+define('DB_PASS', 'fami123.');
+define('DB_NAME', 'sala_juntas');
+\end{lstlisting}
+
+\subsection{api.php}
+
+Controlador REST que implementa router HTTP para endpoints de reservas. Procesa métodos GET y POST mediante estructura switch-case, delega operaciones CRUD a funciones getAllReservas, getReservaById, createReserva, updateReserva y deleteReserva. Utiliza prepared statements para prevención de inyección SQL.
+
+\begin{lstlisting}[style=phpstyle]
+switch ($method) {
+    case 'GET':
+        if (isset($_GET['action']) && $_GET['action'] === 'getAll') {
+            getAllReservas();
+        }
+\end{lstlisting}
+
+\subsection{auth.php}
+
+Módulo de autenticación que gestiona sesiones PHP para usuarios administradores. Expone endpoints login, logout y check mediante router POST/GET. Función login valida credenciales contra tabla administradores, verifica estado activo, compara hash de contraseña con password\_verify y registra timestamp de último acceso.
+
+\begin{lstlisting}[style=phpstyle]
+if (password_verify($password, $row['password'])) {
+    $_SESSION['admin_id'] = $row['id'];
+    $_SESSION['admin_username'] = $row['username'];
+\end{lstlisting}
+
+\subsection{database.sql}
+
+Script DDL que define esquema de base de datos sala\_juntas con charset utf8mb4. Crea tabla reservas con campos id (PK auto\_increment), nombre, sala, fecha, hora\_inicio, hora\_fin, motivo y created\_at. Incluye índice sobre campo fecha para optimización de consultas temporales.
+
+\begin{lstlisting}[style=sqlstyle]
+CREATE TABLE IF NOT EXISTS reservas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(255) NOT NULL,
+    sala VARCHAR(100) NOT NULL,
+\end{lstlisting}
+
+\subsection{migrate\_db.php}
+
+Script de migración que ejecuta transformación de esquema de tabla reservas. Respalda datos existentes en array PHP, elimina tabla mediante DROP TABLE, recrea estructura simplificada y restaura registros con mapeo de campo usuario\_nombre a nombre.
+
+\begin{lstlisting}[style=phpstyle]
+$backup[] = [
+    'nombre' => $row['usuario_nombre'],
+    'fecha' => $row['fecha'],
+\end{lstlisting}
+
+\subsection{add\_salas.php}
+
+Utilidad administrativa que agrega columna sala a tabla reservas mediante sentencia ALTER TABLE. Verifica existencia previa del campo consultando DESCRIBE reservas, ejecuta adición con valor default 'Sala Principal' y actualiza registros existentes.
+
+\begin{lstlisting}[style=phpstyle]
+$sql = "ALTER TABLE reservas
+        ADD COLUMN sala VARCHAR(100) NOT NULL DEFAULT 'Sala Principal'
+        AFTER nombre";
+\end{lstlisting}
+
+\subsection{update\_salas\_names.php}
+
+Script de actualización masiva que renombra valores del campo sala en registros existentes. Define array de mapeo con pares old-new, ejecuta UPDATE preparado para cada transformación y genera reporte de registros afectados por cambio.
+
+\begin{lstlisting}[style=phpstyle]
+$updates = [
+    ['old' => 'Sala Principal', 'new' => 'Sala General'],
+    ['old' => 'Sala 2', 'new' => 'Sala 1'],
+\end{lstlisting}
+
+\subsection{test\_db.php}
+
+Herramienta de diagnóstico que valida configuración del sistema de persistencia. Ejecuta secuencia de pruebas: conexión MySQL, existencia de base de datos, selección de schema, verificación de tabla reservas, validación de estructura de campos y ejecución de query de ejemplo.
+
+\begin{lstlisting}[style=phpstyle]
+$result = $conn->query("SHOW DATABASES LIKE 'sala_juntas'");
+if ($result->num_rows > 0) {
+    echo "<p style='color:green'>Base de datos existe</p>";
+\end{lstlisting}
+
+\subsection{test\_create.php}
+
+Script de prueba funcional que valida operación de inserción en tabla reservas. Verifica presencia de campo sala en estructura, construye objeto de datos de prueba, ejecuta INSERT preparado con bind\_param, obtiene ID generado y elimina registro para no alterar conjunto de datos productivo.
+
+\begin{lstlisting}[style=phpstyle]
+$stmt = $conn->prepare("INSERT INTO reservas
+    (nombre, sala, fecha, hora_inicio, hora_fin, motivo)
+    VALUES (?, ?, ?, ?, ?, ?)");
+\end{lstlisting}
+
+\section{Componentes Frontend}
+
+\subsection{index.html}
+
+Vista principal del sistema accesible públicamente. Presenta calendario semanal de reservas con navegación temporal, selector de salas mediante tabs, formulario modal para crear reservas y visualización de bloques horarios ocupados. Implementa diseño responsivo con framework Tailwind CSS y fuente Inter.
+
+\begin{lstlisting}[style=htmlstyle]
+<meta name="viewport" content="width=device-width, 
+    initial-scale=1.0, maximum-scale=5.0">
+<title>Sistema de Reservas - Sala de Juntas</title>
+\end{lstlisting}
+
+\subsection{admin.html}
+
+Interfaz de administración con acceso restringido para gestión CRUD de reservas. Incluye tabla dinámica de listado completo, controles de filtrado por período (semana, mes, rango), formulario de edición inline y funciones de eliminación con confirmación. Verifica sesión activa al cargar.
+
+\begin{lstlisting}[style=htmlstyle]
+<title>Panel de Administración - Sala de Juntas</title>
+<body class="bg-neutral-50 min-h-screen">
+\end{lstlisting}
+
+\subsection{login.html}
+
+Formulario de autenticación para administradores del sistema. Captura credenciales username y password, ejecuta petición POST a auth.php con action login, almacena resultado en sessionStorage y redirige a admin.html en caso de validación exitosa.
+
+\begin{lstlisting}[style=htmlstyle]
+<title>Iniciar Sesión - Sala de Juntas</title>
+<div class="w-full max-w-md">
+\end{lstlisting}
+
+\section{Componentes JavaScript}
+
+\subsection{app.js}
+
+Módulo principal de lógica de negocio cliente que implementa patrón MVC en navegador. Define objeto Storage con métodos async para operaciones CRUD mediante fetch API, mantiene cache local de reservas, gestiona estado de aplicación en objeto App con propiedades currentWeekStart y selectedDate. Expone funciones de renderizado de calendario, gestión de modales, validación de formularios y manejo de eventos DOM.
+
+\begin{lstlisting}[style=jsstyle]
+const Storage = {
+    reservasCache: [],
+    getReservas: async () => {
+        const response = await fetch(`${API_URL}?action=getAll`);
+\end{lstlisting}
+
+\begin{lstlisting}[style=jsstyle]
+const App = {
+    currentWeekStart: null,
+    selectedDate: null,
+    currentReservaId: null,
+\end{lstlisting}
+
+Funciones principales identificadas:
+
+\begin{itemize}
+    \item \texttt{Storage.getReservas}: Obtiene conjunto completo de reservas desde API REST
+    \item \texttt{Storage.addReserva}: Crea nueva reserva con validación de campos requeridos
+    \item \texttt{Storage.updateReserva}: Actualiza propiedades de reserva existente por ID
+    \item \texttt{Storage.deleteReserva}: Elimina registro de reserva con actualización de cache
+    \item \texttt{App.init}: Inicializa aplicación configurando listeners y cargando datos
+    \item \texttt{App.renderCalendar}: Genera estructura HTML de calendario semanal
+    \item \texttt{App.showAlert}: Muestra notificaciones modales al usuario
+    \item \texttt{App.validateForm}: Ejecuta validación de campos antes de submit
+\end{itemize}
+
+\section{Componentes de Estilo}
+
+El sistema no utiliza archivos CSS externos independientes. Los estilos se aplican mediante framework Tailwind CSS cargado desde CDN y bloques \texttt{<style>} embebidos en cada vista HTML. Se configuran paletas de colores personalizadas (primary, neutral), tipografía Inter, efectos de transición CSS para botones y tarjetas, clases premium-card y premium-button con transformaciones hover, y animaciones fade-in para elementos dinámicos.
+
+\subsection{Estilos en index.html}
+
+Define clases globales para elementos de interfaz pública: premium-card con shadow sutil y transición, premium-button con efecto translateY, glass-effect con backdrop-filter blur para modales y smooth-scroll para navegación temporal. Aplica antialiasing de fuente mediante propiedades webkit y moz.
+
+\begin{lstlisting}[style=htmlstyle]
+.premium-card {
+    background: white;
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+\end{lstlisting}
+
+\subsection{Estilos en admin.html}
+
+Implementa diseño con gradientes lineales para dashboard administrativo: fondo body con gradient 135deg de tonos grises, premium-card con gradient blanco-gris claro, filter-btn con efecto pseudo-elemento before para animación de barrido horizontal y estados active con colores primary. Incluye keyframe fadeIn para transiciones de entrada.
+
+\begin{lstlisting}[style=htmlstyle]
+body {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    min-height: 100vh;
+}
+\end{lstlisting}
+
+\subsection{Estilos en login.html}
+
+Define estilos minimalistas para formulario de autenticación: premium-card sin gradientes, premium-button con transición box-shadow, fade-in para animación de entrada de elementos y configuración de paleta de colores primary extendida en objeto tailwind.config con tonos 50 a 900.
+
+\begin{lstlisting}[style=htmlstyle]
+.premium-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px -2px rgba(193, 0, 0, 0.3);
+}
+\end{lstlisting}
+
+\end{document}
